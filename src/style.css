@@ -1,0 +1,268 @@
+@import './pages.css';
+:root {
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  color: #182235;
+  background: #f4f6fa;
+  --blue: #2463ed;
+  --muted: #738098;
+  --line: #e9edf3;
+  --space: clamp(18px,1.65vw,26px);
+  --inset: clamp(21px,1.95vw,30px);
+  --radius: 20px;
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, p { margin: 0 }
+body { min-width:320px }
+body:has(dialog[open]) { overflow:hidden }
+button, input, select, textarea { font: inherit; color: inherit }
+button, a { -webkit-tap-highlight-color:transparent; touch-action:manipulation }
+button { border:0; padding:0; background:none; cursor:pointer; transition: .18s ease; }
+button:disabled { cursor:default }
+button:focus-visible, a:focus-visible { outline:3px solid #7eaffe; outline-offset:3px }
+button:active:not(:disabled) { transform:translateY(1px) }
+a { text-decoration:none; color:inherit }
+svg { flex:none; stroke-width:1.85 }
+h1 { font-size:28px; letter-spacing:-.5px }
+h2 { font-size:19px; font-weight:650 }
+small, .muted { color:var(--muted); font-size:14px }
+strong, b { font-weight:600 }
+.primary, .secondary {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  min-height:42px; padding:0 20px; border-radius:12px; font-size:15px; font-weight:600;
+  transition: .2s;
+}
+.primary { background:var(--blue); color:white; box-shadow:0 5px 13px #2568ef20 }
+.primary:hover { background:#1352d8; box-shadow:0 6px 16px #2568ef35 }
+.secondary { background:white; border:1px solid #e4e9f1 }
+.secondary:hover { color:var(--blue); border-color:#b9cef6 }
+.primary:disabled, .text-action:disabled { opacity:.52; cursor:not-allowed }
+.wrap { width:min(90%,1320px); margin-inline:auto }
+.site-head { background:#fff; border-bottom:1px solid #e8ecf3 }
+.bar, .brand, nav, nav a, .user-actions, .user, .icon-button, .page-title, .change-car { display:flex; align-items:center }
+.bar { height:76px; justify-content:space-between }
+.brand { font-size:22px; font-weight:750; letter-spacing:.8px; gap:10px; white-space:nowrap }
+.brand img { width:39px }
+nav { gap:clamp(25px,3.25vw,56px); height:100% }
+nav a { position:relative; height:100%; font-weight:500; font-size:16px; color:#5f6a7e; white-space:nowrap }
+nav a svg, nav a small { display:none }
+nav a:hover, nav a.current { color:var(--blue) }
+nav a.current { font-weight:650 }
+nav a.current:after { content:""; position:absolute; bottom:0; left:10%; width:80%; height:3px; border-radius:2px 2px 0 0; background:var(--blue) }
+.user-actions { gap:17px }
+.icon-button { position:relative; justify-content:center; width:36px; height:36px; border-radius:50%; color:#414f66 }
+.icon-button:hover { background:#edf2fb; color:var(--blue) }
+.divider { width:1px; height:22px; background:#e4e9f1 }
+.user { font-size:15px; gap:9px; font-weight:500 }
+.user img { width:35px; border-radius:50% }
+.user svg, .change-car svg { color:#67738a }
+main.wrap { padding:clamp(22px,2vw,32px) 0 36px }
+.panel { background:white; border-radius:var(--radius); box-shadow:0 3px 14px #1c416306,0 1px 3px #1c416304 }
+.page-title { justify-content:space-between; margin:2px 0 22px }
+.change-car { gap:9px; font-weight:600; max-width:52%; overflow-wrap:anywhere }
+.empty-page { display:grid; gap:18px; padding:80px 16px; justify-items:center }
+.vehicle { overflow:hidden }
+.panorama {
+  position:relative; width:100%; aspect-ratio:3.36; min-height:305px;
+  background:#e3f1fe url('/aurora.png') no-repeat center 63%/cover;
+  display:flex; flex-direction:column; align-items:flex-start; justify-content:space-evenly;
+  padding:0 0 0 4.65%; isolation:isolate;
+}
+.panorama:before { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,#f7fbff90,transparent 47%) }
+.panorama.flash:after { content:''; position:absolute; inset:0; z-index:-1; background:radial-gradient(ellipse 13% 11% at 56% 57%,#fffde5,transparent),radial-gradient(ellipse 6% 9% at 41% 55%,#fffdcf,transparent); animation:blink .55s ease-in-out infinite }
+@keyframes blink { 50%{opacity:.04} }
+.identity { max-width:38% }
+.model { display:flex; align-items:center; min-width:0; max-width:100%; gap:13px; font-size:clamp(29px,2.5vw,38px); font-weight:700; line-height:1.28; text-align:left; letter-spacing:.1px; flex-wrap:nowrap; overflow-wrap:anywhere }
+.model span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+.model svg { color:#344660 }
+.plate { margin-top:10px; display:flex; align-items:center; font-size:14px; color:#506078 }
+.plate span { font-size:15px; color:#3a4c67; letter-spacing:.6px; font-weight:500 }
+.plate i { width:1px; height:14px; background:#c6d0dc; margin:0 14px }
+.plate b, .dot { width:8px; height:8px; border-radius:50%; background:#15bd85; margin-right:7px; display:inline-block }
+.plate b.dormant, .dot.dormant { background:#96a3b8 }
+.metrics { display:flex; position:relative; align-items:center; line-height:1.1 }
+.metrics > div { padding-right:clamp(27px,2.65vw,45px) }
+.metrics > div + div { padding-left:clamp(26px,2.6vw,45px); padding-right:0 }
+.metrics > div + div:before { position:absolute; content:""; height:62%; top:22%; margin-left:clamp(-45px,-2.6vw,-26px); border-left:1px solid #b9cbd885 }
+.metrics strong, .temperature { font:600 clamp(39px,3.55vw,56px)/1.1 "Segoe UI",Arial,sans-serif; letter-spacing:-1.5px; font-variant-numeric:tabular-nums }
+.metrics em { font-size:clamp(18px,1.4vw,22px); margin-left:6px; font-weight:500; font-style:normal }
+.metrics small { display:flex; align-items:center; gap:7px; margin-top:9px; font-size:14px; color:#53677e; line-height:20px }
+.metrics svg { width:18px; height:18px }
+.battery { width:19px; height:11px; margin-right:2px; padding:1.5px; position:relative; border:1.45px solid #07b783; border-radius:3px }
+.battery:after { content:''; position:absolute; top:2px; right:-3px; width:1.7px; height:5px; background:#07b783; border-radius:0 2px 2px 0 }
+.battery i { display:block; height:100%; background:#07b783; border-radius:1px }
+.hero-actions { display:flex; gap:14px }
+.hero-actions button { min-height:clamp(44px,3.35vw,51px); padding:0 clamp(20px,1.85vw,30px); font-size:16px; border-radius:13px }
+.hero-actions .secondary { background:#ffffffde; border-color:#ffffffdc; box-shadow:0 2px 9px #1739770a }
+.controls { display:grid; grid-template-columns:repeat(5,1fr); padding:clamp(22px,1.85vw,30px) 0 }
+.controls button { display:flex; align-items:center; justify-content:center; gap:clamp(12px,1.15vw,18px); position:relative }
+.controls button + button:before { content:''; position:absolute; height:72%; width:1px; left:0; top:14%; background:var(--line) }
+.control-icon, .service-icon { flex:none; display:grid; place-items:center; width:54px; height:54px; background:#f1f5fb; border-radius:50%; color:#293b57; transition:.2s }
+.control-icon svg { width:26px; height:26px; stroke-width:1.75 }
+.controls button:hover .control-icon, .controls button.active .control-icon { background:#e6efff; color:var(--blue) }
+.controls button.active small { color:var(--blue) }
+.cmd-copy { text-align:left; min-width:56px }
+.cmd-copy strong, .service-link strong { display:block; font-size:16px }
+.cmd-copy small, .service-link small, .device-data small { display:block; margin-top:5px; font-size:13px; color:#7c899f }
+.highlights { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space); margin-top:var(--space) }
+.glance { padding:var(--inset); display:flex; flex-direction:column; min-height:clamp(220px,16.8vw,260px); justify-content:space-between; overflow:hidden }
+.card-title, .more, .card-title button, .conditions, .air, .air span, .device-info, .service-link { display:flex; align-items:center }
+.card-title { justify-content:space-between; gap:10px }
+.card-title button { gap:6px; font-size:18px; font-weight:600 }
+.card-title button.more { font-size:14px; color:var(--muted); font-weight:400; gap:3px }
+.card-title button:hover, .service-link:hover strong, .change-car:hover, .user:hover { color:var(--blue) }
+.more svg, .service-link>svg { width:16px; height:16px; color:#8390a5 }
+.sky-card, .weather-panel { background:linear-gradient(115deg,#fcfdff 4%,#e1f0ff 87%,#dceeff) }
+.sky-card .more, .sky-card .more svg { color:#526987 }
+.conditions { position:relative; flex:1; gap:16px; min-height:115px; text-align:left }
+.temperature { font-weight:500; font-size:clamp(44px,3.8vw,58px); letter-spacing:-2px }
+.temperature sup { font-size:23px; vertical-align:top; line-height:1.9; letter-spacing:-.7px; padding-left:3px }
+.condition { display:grid; gap:4px; font-weight:500; font-size:16px }
+.condition small { font-weight:400; color:#5f7390 }
+.sky-symbol { display:inline-grid; align-items:center; justify-items:center; width:100%; aspect-ratio:1; isolation:isolate; pointer-events:none }
+.sky-symbol img { width:100%; filter:drop-shadow(0 7px 9px #5c8fcb20) }
+.sky-symbol svg { width:80%; height:80%; color:#85b3e1; filter:drop-shadow(0 6px 5px #76a1d632) }
+.sunball { border-radius:50%; width:65%; aspect-ratio:1; background:radial-gradient(circle at 38% 27%,#ffe884,#ffbc17 50%,#ff8b12); box-shadow:0 8px 19px #fca70e57,inset 1px 1px 3px #fff9d6 }
+.conditions .sky-symbol { width:39%; position:absolute; right:-2%; top:50%; transform:translateY(-52%) }
+.air { gap:24px; font-size:14px; color:#526a86 }
+.air span { gap:7px }
+.air svg { width:17px; height:17px; color:#5679a6 }
+.device-info { position:relative; flex:1; text-align:left; padding-top:18px }
+.device-info img { position:absolute; width:39%; max-height:95%; object-fit:contain; right:-1.5%; top:10%; mix-blend-mode:multiply }
+.device-data { max-width:66%; overflow-wrap:anywhere }
+.device-data b { display:flex; align-items:center; color:#118860; font-size:14px; font-weight:500; margin-bottom:14px }
+.device-data strong { font-size:18px }
+.device-data small { font-size:14px; margin-top:7px }
+.service-card .card-title { margin-bottom:8px }
+.service-link { text-align:left; gap:14px; padding-top:10px; width:100% }
+.service-link>svg { margin-left:auto; width:18px; height:18px }
+.service-icon { background:#edf4ff; color:#3276ed; border-radius:13px; width:46px; height:46px }
+.service-icon.purple { background:#f1efff; color:#8063e8 }
+.service-icon svg { width:23px; height:23px }
+.notice, .offline { display:flex; justify-content:center; align-items:center; gap:10px; font-size:14px; border-radius:12px; padding:13px 20px }
+.notice { position:fixed; bottom:8%; left:50%; max-width:90%; width:max-content; transform:translateX(-50%); z-index:90; background:#162438ed; box-shadow:0 5px 20px #18223524; color:#fff }
+.notice svg { width:19px; height:19px }
+.offline { background:#fff4de; color:#894f0c; margin-bottom:14px }
+.offline button { color:var(--blue); white-space:nowrap }
+.toast-enter-active,.toast-leave-active { transition:opacity .22s }
+.toast-enter-from,.toast-leave-to { opacity:0 }
+.spin { animation:spin 1.2s linear infinite }
+@keyframes spin { to { transform:rotate(360deg) } }
+@media(max-width:1150px) {
+  .wrap { width:94% }
+  .user-actions { gap:11px }
+  .conditions { gap:11px }
+  .conditions .sky-symbol { width:36% }
+  .control-icon { width:48px; height:48px }
+  .panorama { background-position:65% center; padding-left:4% }
+  .air { gap:15px }
+}
+@media(max-width:960px) {
+  .bar { height:66px }
+  nav { gap:21px }
+  nav a { font-size:15px }
+  .user span,.user svg,.divider { display:none }
+  .brand { font-size:19px; gap:6px }
+  .brand img { width:34px }
+  .panorama { min-height:0; aspect-ratio:3; background-position:62% 60% }
+  .hero-actions button { font-size:14px; min-height:41px; padding:0 15px }
+  .model { font-size:27px }
+  .plate { margin-top:7px }
+  .metrics strong { font-size:36px }
+  .metrics > div { padding-right:20px }
+  .metrics > div + div { padding-left:20px }
+  .metrics > div + div:before { margin-left:-20px }
+  .cmd-copy strong { font-size:15px }
+  .control-icon { width:41px; height:41px }
+  .control-icon svg { width:22px; height:22px }
+  .controls button { gap:9px }
+  .glance { padding:17px; min-height:196px }
+  .glance h2, .card-title button, .device-data strong { font-size:16px }
+  .glance .more, .device-data small, .service-link small, .air { font-size:12px }
+  .conditions { min-height:92px; gap:7px }
+  .temperature { font-size:38px }
+  .temperature sup { font-size:17px }
+  .condition { font-size:14px }
+  .condition small { font-size:12px }
+  .service-link { gap:9px }
+  .service-link strong { font-size:14px }
+  .service-icon { width:38px; height:38px }
+  .service-link>svg { width:15px }
+  .service-card .more { display:none }
+  .air { gap:10px }
+  .air span { gap:4px }
+}
+@media(max-width:760px) {
+  :root { --radius:17px; --space:15px; --inset:20px }
+  .wrap { width:calc(100% - 32px) }
+  main.wrap { padding:16px 0 calc(90px + env(safe-area-inset-bottom)) }
+  .bar { height:60px }
+  .page-title { margin:4px 0 17px }
+  h1 { font-size:22px }
+  h2 { font-size:17px }
+  .page-title .secondary { min-height:36px; font-size:13px; padding:0 12px }
+  .change-car { font-size:14px }
+  nav { background:white; position:fixed; inset:auto 0 0; height:calc(65px + env(safe-area-inset-bottom)); z-index:20; box-shadow:0 -3px 19px #1428470d; border-top:1px solid var(--line); gap:0; padding-bottom:env(safe-area-inset-bottom) }
+  nav a { flex:1; gap:3px; justify-content:center; flex-direction:column }
+  nav a svg,nav a small { display:block; color:inherit; font-size:12px }
+  nav a span,nav a.current:after { display:none }
+  .identity { max-width:100% }
+  .panorama { min-height:0; aspect-ratio:auto; background-color:#f3f9ff; background-position:94% 55%; background-size:152% auto; height:calc(50vw + 150px); justify-content:flex-start; padding:22px 6% }
+  .panorama:before { background:linear-gradient(#f3f9ff 88px,transparent 153px,transparent calc(100% - 110px),#fff calc(100% - 70px)) }
+  .model { font-size:21px; gap:6px }
+  .model svg { width:17px }
+  .plate,.plate span { font-size:13px }
+  .plate i { margin:0 8px }
+  .plate b { width:6px; height:6px }
+  .metrics { position:absolute; right:5%; top:23px; text-align:right }
+  .metrics > div { padding-right:11px }
+  .metrics > div + div { padding-left:11px }
+  .metrics > div + div:before { margin-left:-11px }
+  .metrics svg,.battery,.plate i,.plate b { display:none }
+  .plate { font-size:0 }
+  .metrics strong { font-size:25px; letter-spacing:-.5px }
+  .metrics em { font-size:13px; margin-left:2px }
+  .metrics small { font-size:11px; justify-content:flex-end; margin-top:4px }
+  .hero-actions { position:absolute; bottom:12px; left:6%; right:6%; gap:12px }
+  .hero-actions button { flex:1; padding:0; border-radius:11px }
+  .hero-actions .secondary { background:#f1f5fa; box-shadow:none }
+  .controls { padding:12px 5px 20px }
+  .controls button { flex-direction:column; gap:6px }
+  .controls button + button:before { display:none }
+  .cmd-copy { min-width:0; text-align:center }
+  .cmd-copy strong { font-size:13px }
+  .cmd-copy small { font-size:11px; margin-top:3px }
+  .control-icon { width:42px; height:42px }
+  .highlights { grid-template-columns:1fr }
+  .glance { padding:20px 22px; min-height:196px }
+  .glance h2, .glance .card-title button:not(.more), .device-data strong { font-size:17px }
+  .glance .more { display:flex; font-size:13px }
+  .conditions { gap:14px; min-height:105px }
+  .conditions .sky-symbol { width:min(37%,135px) }
+  .temperature { font-size:46px }
+  .temperature sup { font-size:22px }
+  .condition { font-size:16px }
+  .condition small,.air,.device-data small { font-size:14px }
+  .air { gap:22px }
+  .service-link { gap:12px }
+  .service-icon { width:42px; height:42px }
+  .notice { bottom:calc(80px + env(safe-area-inset-bottom)) }
+  .identity { max-width:48% }
+  .panorama.flash:after { background:radial-gradient(ellipse 16% 7% at 39% 55%, #fffacf, transparent) }
+}
+@media(max-width:440px) {
+  .panorama { background-size:154% auto }
+  .panorama:before { background:linear-gradient(#f3f9ff 93px,transparent 138px,transparent calc(100% - 90px),white calc(100% - 68px)) }
+}
+@media(max-width:370px) {
+  .model { font-size:18px }
+  .metrics strong { font-size:21px }
+  .cmd-copy strong { font-size:12px }
+  .panorama { background-size:152% auto }
+  .glance { padding:17px }
+  .conditions { gap:8px }
+  .plate span { font-size:12px }
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::after,*::before { transition:none!important;animation-duration:.01ms!important;animation-iteration-count:1!important }
+}

@@ -1,0 +1,1833 @@
+{
+  "info": {
+    "name": "智能座舱 · 本地接口回归",
+    "description": "请按顺序完整运行。首个请求生成测试车牌、日期和幂等键，其余请求从前序响应提取 ID。会新增测试车辆、充电桩、工单和充电记录，并短暂更改当前城市。请使用专用演示库或项目里的 tests/run_newman.py。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8765/api",
+      "type": "string"
+    },
+    {
+      "key": "signature",
+      "value": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAAAyCAYAAACqNX6+AAABQ0lEQVR4nO2ayxGDMAwFgaEFVZGWUl5aShUuIpkcmOESfrbkJ2b3mAN58iLZMAwDAAAAAADUYI/nhxU8xzgEySjvl9t/3YnJ46J0hpAQZAgJ+SdDdVyZ4B433bm4raxLXrXcc4uLqBWVOefkUaTaiLJVR6hnnTxkrH/vXbAlO37Pd+0MSyaiSoiyDNvJptS9TYSoyjDRXK5CjhQdfQfaTUScFqJWuF3Ioz6uDgtRl1FEF9dFiJIMSy7il38v89xShtdIsAY3RcS4avEmYFNI74c8E+rOqFcvuyNrkRK5ENZBRKvFrs3ZtMjabjInESqLHfa210NG6TCaFA4JzYRcJUJE6TB20wmJ3idKAhldhKidnNQYo/YPRIh0CCKEhCicnLLhIgQR13F/6KIrREYWIkSEIEKADB+gAQAAAAAAAADAkJ0vPvHrni1oN9kAAAAASUVORK5CYII=",
+      "type": "string",
+      "description": "100 × 50 像素的合成笔迹，用于测试维修签名提交。"
+    }
+  ],
+  "item": [
+    {
+      "name": "连接与气象联动",
+      "item": [
+        {
+          "name": "01  服务可用",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const date = new Date(Date.now() + 48*3600*1000);",
+                  "const nonce = Date.now().toString(36).toUpperCase();",
+                  "pm.variables.set('day', date.toISOString().slice(0,10));",
+                  "pm.variables.set('nonce', nonce);",
+                  "pm.variables.set('plate', '津AD' + nonce.slice(-5));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"服务可用\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.equal('ok');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02  支持天津与北京",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/weather/cities",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"支持天津与北京\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.include.members(['天津市','北京市']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03  记住当前城市",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/weather/current",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"记住当前城市\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.include.keys('city','condition','humidity','wind','temp','high','low');",
+                  "    pm.expect(data.temp).to.be.within(data.low, data.high);",
+                  "    pm.expect(data.humidity).to.be.within(0, 100);",
+                  "    pm.variables.set('originalCity',data.city);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04  切换至北京",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/weather/current",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"city\": \"北京市\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"切换至北京\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.city).to.equal('北京市');",
+                  "    pm.expect(data.forecast).to.have.lengthOf(7);",
+                  "    pm.variables.set('forecast',data.forecast);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05  副屏七日天气与主屏一致",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/weather/forecast",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"副屏七日天气与主屏一致\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.deep.equal(pm.variables.get('forecast'));",
+                  "    data.forEach((day,i) => {",
+                  "        pm.expect(day.condition).to.be.a('string').and.not.empty;",
+                  "        pm.expect(day.high).to.be.at.least(day.low);",
+                  "        if (i) pm.expect(Date.parse(day.date)-Date.parse(data[i-1].date)).to.equal(86400000);",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06  拒绝未支持城市",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/weather/current",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"city\": \"不存在的城市\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"拒绝未支持城市\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.message).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07  恢复原始城市",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/weather/current",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"city\": \"{{originalCity}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"恢复原始城市\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.city).to.equal(pm.variables.get('originalCity'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "车辆与远程控制",
+      "item": [
+        {
+          "name": "08  添加测试车",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/vehicles",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"回归 S7\",\n  \"plate\": \"{{plate}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"添加测试车\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.plate).to.equal(pm.variables.get('plate'));",
+                  "    pm.expect(data.id).to.be.a('number');",
+                  "    pm.variables.set('carId',data.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09  拒绝重复车牌",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/vehicles",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"回归 S7\",\n  \"plate\": \"{{plate}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"拒绝重复车牌\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.message).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10  车辆列表包含新车",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/vehicles",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"车辆列表包含新车\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.map(c => c.id)).to.include(pm.variables.get('carId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11  单车电量与续航",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/vehicles/{{carId}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"单车电量与续航\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.plate).to.equal(pm.variables.get('plate'));",
+                  "    pm.expect(data.battery).to.be.within(0, 100);",
+                  "    pm.expect(data.range).to.be.within(0, data.maxRange);",
+                  "    pm.expect(data.capacity).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12  六组车辆参数",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/vehicles/{{carId}}/specs",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"六组车辆参数\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.lengthOf(6);",
+                  "    data.forEach(group => {",
+                  "        pm.expect(group.title).to.be.a('string').and.not.empty;",
+                  "        pm.expect(group.items).to.be.an('array').and.not.empty;",
+                  "        group.items.forEach(item => pm.expect(item).to.include.keys('label','value'));",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13  解锁车门",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/vehicles/{{carId}}/lock",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"locked\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"解锁车门\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.locked).to.equal(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14  打开车窗",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/vehicles/{{carId}}/windows",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"open\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"打开车窗\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.windows).to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15  开启后备厢",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/vehicles/{{carId}}/trunk",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"open\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"开启后备厢\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.trunk).to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16  关闭车窗",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/vehicles/{{carId}}/windows",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"open\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"关闭车窗\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.windows).to.equal(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17  关闭后备厢",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/vehicles/{{carId}}/trunk",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"open\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"关闭后备厢\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.trunk).to.equal(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18  锁定车门",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/vehicles/{{carId}}/lock",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"locked\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"锁定车门\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.locked).to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19  闪灯鸣笛",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/vehicles/{{carId}}/horn",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"闪灯鸣笛\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.id).to.equal(pm.variables.get('carId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "20  闪灯",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/vehicles/{{carId}}/lights",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"闪灯\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.id).to.equal(pm.variables.get('carId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "21  控制日志留痕",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/vehicles/{{carId}}/events",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"控制日志留痕\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.length).to.be.at.least(8);",
+                  "    pm.expect(data[0]).to.include.keys('id','action','createdAt');",
+                  "    pm.expect(data.map(e => e.action)).to.include('已开锁');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "家用充电",
+      "item": [
+        {
+          "name": "22  新建家用桩",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/chargers",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"回归桩-{{nonce}}\",\n  \"location\": \"测试库 B1\",\n  \"power\": 7\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"新建家用桩\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.power).to.equal(7);",
+                  "    pm.expect(data.busy).to.equal(false);",
+                  "    pm.variables.set('chargerId',data.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "23  桩清单包含新增记录",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/chargers",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"桩清单包含新增记录\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.map(c => c.id)).to.include(pm.variables.get('chargerId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "24  开始充电",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/vehicles/{{carId}}/charging/start",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chargerId\": {{chargerId}},\n  \"target\": 100\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"开始充电\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.charging).to.equal(true);",
+                  "    pm.expect(data.power).to.equal(7);",
+                  "    pm.expect(data.remainingMinutes).to.be.above(0);",
+                  "    pm.variables.set('startBattery', data.battery);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "25  占用充电桩",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/chargers/{{chargerId}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"占用充电桩\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.busy).to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "26  拒绝重复启动",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/vehicles/{{carId}}/charging/start",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chargerId\": {{chargerId}},\n  \"target\": 100\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"拒绝重复启动\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.message).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "27  查询进度",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/vehicles/{{carId}}/charging",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"查询进度\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.chargerId).to.equal(pm.variables.get('chargerId'));",
+                  "    pm.expect(data.battery).to.be.at.least(pm.variables.get('startBattery'));",
+                  "    pm.expect(data.energy).to.be.at.least(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "28  停止充电",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/vehicles/{{carId}}/charging/stop",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"停止充电\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.charging).to.equal(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "29  停充后释放桩",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/chargers/{{chargerId}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"停充后释放桩\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.busy).to.equal(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "30  校验充电历史",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/vehicles/{{carId}}/charging/history",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"校验充电历史\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data[0].chargerId).to.equal(pm.variables.get('chargerId'));",
+                  "    pm.expect(data[0].status).to.equal('已停止');",
+                  "    pm.expect(data[0].endBattery).to.be.at.least(data[0].startBattery);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "维保预约与模拟支付",
+      "item": [
+        {
+          "name": "31  按城市筛选 4S 店",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/service/stations?city=%E5%A4%A9%E6%B4%A5%E5%B8%82",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"按城市筛选 4S 店\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.length).to.be.above(0);",
+                  "    data.forEach(s => pm.expect(s.city).to.equal('天津市'));",
+                  "    pm.variables.set('stationId',data[0].id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "32  加载维修方案",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/service/plans",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"加载维修方案\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.length).to.be.at.least(2);",
+                  "    pm.variables.set('plan1', data[0].id);",
+                  "    pm.variables.set('plan2', data[1].id);",
+                  "    pm.variables.set('price', data[0].price + data[1].price);",
+                  "    pm.variables.set('days', Math.max(data[0].days,data[1].days));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "33  常规保养预约",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/service/orders",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleId\": {{carId}},\n  \"type\": \"常规保养\",\n  \"city\": \"天津市\",\n  \"stationId\": {{stationId}},\n  \"date\": \"{{day}}\",\n  \"time\": \"10:30\",\n  \"contact\": \"测试车主\",\n  \"phone\": \"13800000000\",\n  \"requestId\": \"basic-{{nonce}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"常规保养预约\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.equal('已预约');",
+                  "    pm.expect(data.price).to.equal(299);",
+                  "    pm.variables.set('basicId', data.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "34  同一幂等键只生成一单",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/service/orders",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleId\": {{carId}},\n  \"type\": \"常规保养\",\n  \"city\": \"天津市\",\n  \"stationId\": {{stationId}},\n  \"date\": \"{{day}}\",\n  \"time\": \"10:30\",\n  \"contact\": \"测试车主\",\n  \"phone\": \"13800000000\",\n  \"requestId\": \"basic-{{nonce}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"同一幂等键只生成一单\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.id).to.equal(pm.variables.get('basicId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "35  同键修改预约时间应冲突",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/service/orders",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleId\": {{carId}},\n  \"type\": \"常规保养\",\n  \"city\": \"天津市\",\n  \"stationId\": {{stationId}},\n  \"date\": \"{{day}}\",\n  \"time\": \"11:30\",\n  \"contact\": \"测试车主\",\n  \"phone\": \"13800000000\",\n  \"requestId\": \"basic-{{nonce}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"同键修改预约时间应冲突\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.message).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "36  取消保养",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/service/orders/{{basicId}}/cancel",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"取消保养\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.equal('已取消');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "37  维修必须签名",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/service/orders",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleId\": {{carId}},\n  \"type\": \"车辆维修\",\n  \"city\": \"天津市\",\n  \"stationId\": {{stationId}},\n  \"date\": \"{{day}}\",\n  \"time\": \"14:30\",\n  \"contact\": \"测试车主\",\n  \"phone\": \"13800000000\",\n  \"requestId\": \"repair-{{nonce}}\",\n  \"planIds\": [\n    {{plan1}},\n    {{plan2}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"维修必须签名\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.message).to.be.a(\"string\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "38  提交维修单并核价",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/service/orders",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleId\": {{carId}},\n  \"type\": \"车辆维修\",\n  \"city\": \"天津市\",\n  \"stationId\": {{stationId}},\n  \"date\": \"{{day}}\",\n  \"time\": \"14:30\",\n  \"contact\": \"测试车主\",\n  \"phone\": \"13800000000\",\n  \"requestId\": \"repair-{{nonce}}\",\n  \"planIds\": [\n    {{plan1}},\n    {{plan2}}\n  ],\n  \"signature\": \"{{signature}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"提交维修单并核价\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.equal('待支付');",
+                  "    pm.expect(data.price).to.equal(pm.variables.get('price'));",
+                  "    pm.expect(data.days).to.equal(pm.variables.get('days'));",
+                  "    pm.variables.set('repairId', data.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "39  模拟支付",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/service/orders/{{repairId}}/pay",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"模拟支付\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.equal('已预约');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "40  查看维修单与签名",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/service/orders/{{repairId}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"查看维修单与签名\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.id).to.equal(pm.variables.get('repairId'));",
+                  "    pm.expect(data.plate).to.equal(pm.variables.get('plate'));",
+                  "    pm.expect(data.signature).to.equal(pm.variables.get('signature'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "41  按车辆查询两笔工单",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/service/orders?vehicleId={{carId}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"按车辆查询两笔工单\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.map(o => o.id)).to.have.members([pm.variables.get('repairId'),pm.variables.get('basicId')]);",
+                  "    data.forEach(o => pm.expect(o.vehicleId).to.equal(pm.variables.get('carId')));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "跨接口数据分析",
+      "item": [
+        {
+          "name": "42  车主与出生年份",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/analytics/owners",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"车主与出生年份\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.be.an('array').and.not.empty;",
+                  "    data.forEach(item => pm.expect(item).to.include.keys('id','birthYear'));",
+                  "    pm.variables.set('owners',data);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "43  车辆与车主映射",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/analytics/cars",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"车辆与车主映射\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.be.an('array').and.not.empty;",
+                  "    data.forEach(item => pm.expect(item).to.include.keys('id','ownerId'));",
+                  "    pm.variables.set('fleet',data);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "44  车辆违章明细",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/analytics/violations",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"车辆违章明细\", () => {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.be.an('array').and.not.empty;",
+                  "    data.forEach(item => pm.expect(item).to.include.keys('id','carId'));",
+                  "    pm.variables.set('violations',data);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "45  按车去重，独立核算百分比",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/analytics/summary",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · JSON 响应\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "});",
+                  "pm.test(\"按车去重，独立核算百分比\", () => {",
+                  "    const data = pm.response.json();",
+                  "    const owners = pm.variables.get('owners');",
+                  "    const fleet = pm.variables.get('fleet');",
+                  "    const bad = new Set(pm.variables.get('violations').map(v => v.carId));",
+                  "    pm.expect(data.map(r => r.group)).to.have.members(['70后','80后','90后']);",
+                  "    data.forEach(row => {",
+                  "        const year = 1900 + parseInt(row.group,10);",
+                  "        const ids = new Set(owners.filter(o => o.birthYear >= year && o.birthYear < year+10).map(o => o.id));",
+                  "        const cars = fleet.filter(c => ids.has(c.ownerId));",
+                  "        const count = cars.filter(c => bad.has(c.id)).length;",
+                  "        const rate = n => cars.length ? Math.round(n * 1000 / cars.length) / 10 : 0;",
+                  "        pm.expect(row.total).to.equal(cars.length);",
+                  "        pm.expect(row.violated).to.equal(count);",
+                  "        pm.expect(row.clean).to.equal(cars.length-count);",
+                  "        pm.expect(row.violationRate).to.equal(rate(count));",
+                  "        pm.expect(row.cleanRate).to.equal(rate(cars.length-count));",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
